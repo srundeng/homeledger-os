@@ -19,6 +19,27 @@ test('date validation rejects impossible dates and month keys stay stable', () =
   assert.equal(finance.monthKey('2026-11-28'), '2026-11');
 });
 
+test('six-month reporting uses actual ledger totals and keeps empty months explicit', () => {
+  const transactions = [
+    { type: 'income', amount: 845000, date: '2026-11-01' },
+    { type: 'expense', amount: 417890, date: '2026-11-12' },
+    { type: 'contribution', amount: 55000, date: '2026-11-20' },
+    { type: 'income', amount: 500000, date: '2026-08-01' },
+    { type: 'expense', amount: 190000, date: '2026-08-04' },
+  ];
+  const series = finance.monthSeries(transactions, '2026-11', 6);
+  assert.deepEqual(series.map((month) => month.key), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
+  assert.equal(series[0].hasCashflow, false);
+  assert.equal(series[0].income, 0);
+  assert.equal(series[0].expenses, 0);
+  assert.equal(series[0].cashEntries, 0);
+  assert.equal(series[2].income, 500000);
+  assert.equal(series[2].expenses, 190000);
+  assert.equal(series[5].income - series[5].expenses, 427110);
+  assert.equal(series[5].contributions, 55000);
+  assert.equal(finance.monthSeries(transactions.filter((item) => item.date !== '2026-11-01'), '2026-11', 6)[5].income, 0, 'edited or deleted transactions are reflected on recomputation');
+});
+
 test('income and expenses reconcile while savings transfers stay separate', () => {
   const transactions = [
     { type: 'income', amount: 410000, date: '2026-11-01' },

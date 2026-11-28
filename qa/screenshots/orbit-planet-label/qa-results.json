@@ -1,0 +1,164 @@
+{
+  "pass": [
+    "entrance animation visible at capture",
+    "10 planets use one parent group each",
+    "no rect/clip/liquid fill and one solid background",
+    "planet, icon, name and amount move as one unit",
+    "label offsets stay relative to planet center",
+    "planets still moving after ten seconds",
+    "hover still previews and dims other planets",
+    "keyboard focus still works",
+    "click still opens focused budget planner",
+    "no page errors",
+    "no console errors"
+  ],
+  "fail": [],
+  "evidence": {
+    "initial": {
+      "transform": "translate(500.18 269.85)",
+      "opacity": 0.001,
+      "nameAttrs": {
+        "x": "0",
+        "y": "43.00"
+      },
+      "amountAttrs": {
+        "x": "0",
+        "y": "53.00"
+      },
+      "planet": {
+        "x": 693.1425476074219,
+        "y": 664.3186950683594
+      },
+      "icon": {
+        "x": 693.1422424316406,
+        "y": 664.3183898925781
+      },
+      "name": {
+        "x": 693.4279174804688,
+        "y": 694.8746948242188
+      },
+      "amount": {
+        "x": 693.2220153808594,
+        "y": 703.294677734375
+      }
+    },
+    "structure": {
+      "count": 10,
+      "grouped": true,
+      "noSplit": true,
+      "backgrounds": [
+        "rgb(229, 236, 229)"
+      ],
+      "borders": [
+        "rgb(200, 216, 204)"
+      ]
+    },
+    "movementTogether": {
+      "nodeTransform": [
+        "translate(466.74 398.93)",
+        "translate(458.72 398.35)"
+      ],
+      "planetDelta": 6.3684250992793405,
+      "iconDelta": 6.3684250992793405,
+      "nameDelta": 6.368394661191231,
+      "amountDelta": 6.3684250992793405,
+      "relativeNameAttrs": [
+        {
+          "x": "0",
+          "y": "43.00"
+        },
+        {
+          "x": "0",
+          "y": "43.00"
+        }
+      ],
+      "relativeAmountAttrs": [
+        {
+          "x": "0",
+          "y": "53.00"
+        },
+        {
+          "x": "0",
+          "y": "53.00"
+        }
+      ]
+    },
+    "at5s": {
+      "transform": "translate(436.43 396.05)",
+      "opacity": 1,
+      "nameAttrs": {
+        "x": "0",
+        "y": "43.00"
+      },
+      "amountAttrs": {
+        "x": "0",
+        "y": "53.00"
+      },
+      "planet": {
+        "x": 642.6525268554688,
+        "y": 764.2691040039062
+      },
+      "icon": {
+        "x": 642.6522521972656,
+        "y": 764.2687683105469
+      },
+      "name": {
+        "x": 642.9379272460938,
+        "y": 794.8250732421875
+      },
+      "amount": {
+        "x": 642.7320251464844,
+        "y": 803.2451171875
+      }
+    },
+    "at10s": {
+      "transform": "translate(373.37 383.54)",
+      "opacity": 1,
+      "nameAttrs": {
+        "x": "0",
+        "y": "43.00"
+      },
+      "amountAttrs": {
+        "x": "0",
+        "y": "53.00"
+      },
+      "planet": {
+        "x": 592.7090454101562,
+        "y": 754.3611755371094
+      },
+      "icon": {
+        "x": 592.7087097167969,
+        "y": 754.3609008789062
+      },
+      "name": {
+        "x": 592.9943542480469,
+        "y": 784.9171752929688
+      },
+      "amount": {
+        "x": 592.7884521484375,
+        "y": 793.337158203125
+      }
+    },
+    "hover": {
+      "previewed": 1,
+      "dimmed": 9,
+      "core": "Food & market",
+      "movingSample": "translate(371.61 383.04)"
+    },
+    "focus": {
+      "core": "Utilities",
+      "pressed": "true"
+    },
+    "errors": {
+      "page": [],
+      "console": []
+    }
+  },
+  "screenshots": [
+    "orbit-initial-1440.png",
+    "orbit-after-5s-1440.png",
+    "orbit-after-10s-1440.png",
+    "orbit-hover-1440.png",
+    "orbit-mobile-390.png"
+  ]
+}

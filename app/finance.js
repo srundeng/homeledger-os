@@ -56,6 +56,23 @@
     }, { income: 0, expenses: 0, contributions: 0, withdrawals: 0, count: 0 });
   }
 
+  function monthSeries(transactions, endKey, length = 6, periodStart = 1) {
+    if (!/^\d{4}-\d{2}$/.test(endKey) || !Number.isInteger(length) || length < 1) return [];
+    const [year, month] = endKey.split('-').map(Number);
+    return Array.from({ length }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - length + index, 1));
+      const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+      const monthTransactions = transactions.filter((transaction) => inMonth(transaction, key, periodStart));
+      const summary = totals(monthTransactions, key, periodStart);
+      return {
+        key,
+        ...summary,
+        cashEntries: monthTransactions.filter((transaction) => transaction.type === 'income' || transaction.type === 'expense').length,
+        hasCashflow: monthTransactions.some((transaction) => transaction.type === 'income' || transaction.type === 'expense'),
+      };
+    });
+  }
+
   function balance(openingBalance, transactions) {
     return transactions.reduce((current, transaction) => {
       if (transaction.type === 'income') return current + transaction.amount;
@@ -101,5 +118,5 @@
     return items.reduce((total, item) => total + Number(item[key] || 0), 0);
   }
 
-  return { parseMoney, formatMoney, monthKey, isValidDate, totals, balance, spendingByCategory, goalBalance, budgetSummary, sum };
+  return { parseMoney, formatMoney, monthKey, isValidDate, totals, monthSeries, balance, spendingByCategory, goalBalance, budgetSummary, sum };
 });

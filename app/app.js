@@ -3,6 +3,7 @@
 
   const Finance = window.HomeLedgerFinance;
   const STORAGE_KEY = 'homeledger-os.household.v1';
+  const PERIOD_KEY = 'homeledger-os.view-month.v1';
   const DEMO_MONTH = '2026-11';
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -115,7 +116,7 @@
   const state = loadState();
   const ui = {
     route: location.hash.replace(/^#\/?/, '') || 'overview',
-    viewMonth: DEMO_MONTH,
+    viewMonth: loadViewMonth(),
     focusCategory: '',
     transactionSearch: '',
     transactionType: 'all',
@@ -126,8 +127,20 @@
     commandItems: [],
     drawerContext: '',
   };
+  let orbitController = null;
 
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function loadViewMonth() {
+    try {
+      const key = localStorage.getItem(PERIOD_KEY);
+      return /^\d{4}-(0[1-9]|1[0-2])$/.test(key || '') ? key : DEMO_MONTH;
+    } catch (error) { return DEMO_MONTH; }
+  }
+  function persistViewMonth(key) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key || '')) return;
+    ui.viewMonth = key;
+    try { localStorage.setItem(PERIOD_KEY, key); } catch (error) { /* The current view remains usable if storage is unavailable. */ }
+  }
   function loadState() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -198,6 +211,44 @@
   }
   function budgetProgressClass(utilization) { return utilization >= 1 ? 'over' : (utilization >= .78 ? 'warn' : ''); }
   function budgetProgressWidth(utilization) { return `${Math.max(0, Math.min(100, utilization * 100))}%`; }
+
+  // Orbit V2: vector iconography and a small SVG factory shared by the renderer and the motion controller.
+  const ORBIT_ICON_PATHS = {
+    '⌂': ['M3 11 12 4l9 7', 'M5.5 9.8V20h13V9.8', 'M10 20v-6h4v6'],
+    '◔': ['M4 9h16l-1.4 10H5.4L4 9Z', 'M8 9a4 4 0 0 1 8 0', 'M9 13h6'],
+    'ϟ': ['M13 3 5 14h6l-1 7 9-12h-6l1-6Z'],
+    '↗': ['M5 19c0-6 5-11 11-11h3', 'M15 4l4 4-4 4'],
+    '✿': ['M9 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', 'M4.5 20c0-3 2-5 4.5-5s4.5 2 4.5 5', 'M16 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M14 20c0-2.5.9-4 2-4s2 1.5 2 4'],
+    '＋': ['M12 5v14', 'M5 12h14'],
+    '✳': ['M12 4l1.6 6.4L20 12l-6.4 1.6L12 20l-1.6-6.4L4 12l6.4-1.6L12 4Z'],
+    '◉': ['M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0'],
+    '♡': ['M12 20s-7-4.5-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.5-7 9-7 9Z'],
+    '▧': ['M4 5h16v14H4z', 'M4 12h16', 'M12 5v14'],
+    '◇': ['M12 3 20 12 12 21 4 12 12 3Z'],
+    '≈': ['M4 9c2-2 4 2 6 0s4 2 6 0 4 2 4 0', 'M4 15c2-2 4 2 6 0s4 2 6 0 4 2 4 0'],
+    '◈': ['M12 3 18 9 12 21 6 9 12 3Z', 'M6 9h12'],
+    '◌': ['M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0'],
+  };
+  function svgEl(tag, attributes = {}) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+    return node;
+  }
+  function orbitIconPaths(symbol) { return ORBIT_ICON_PATHS[symbol] || ORBIT_ICON_PATHS['◌']; }
+  function orbitIconNode(symbol, size) {
+    const group = svgEl('g', { class: 'orbit-v2-icon', transform: `translate(${(-size / 2).toFixed(2)} ${(-size / 2).toFixed(2)}) scale(${(size / 24).toFixed(4)})` });
+    orbitIconPaths(symbol).forEach((d) => group.appendChild(svgEl('path', { d, 'vector-effect': 'non-scaling-stroke' })));
+    return group;
+  }
+  function orbitIconHtml(symbol, className = 'orbit-mobile-icon') {
+    return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${orbitIconPaths(symbol).map((d) => `<path d="${d}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+  }
+  function orbitLines() {
+    return budgetData().lines
+      .filter((line) => line.spent > 0 || line.planned > 0)
+      .sort((a, b) => (Number(b.planned) || 0) - (Number(a.planned) || 0))
+      .slice(0, 10);
+  }
   function typeIcon(type) { return ({ income: '↙', expense: '↗', contribution: '✳', withdrawal: '↗' })[type] || '◌'; }
   function statusForBill(bill) {
     const cycle = Finance.monthKey(bill.nextDue);
@@ -219,7 +270,7 @@
     if (!options.keepFocus && route !== 'budget') ui.focusCategory = '';
     if (location.hash !== `#/${route}`) history.replaceState(null, '', `#/${route}`);
     render();
-    window.scrollTo({ top: 0, behavior: REDUCED_MOTION ? 'instant' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function render() {
     const labels = { overview: 'Overview', transactions: 'Transactions', budget: 'Budget planner', bills: 'Bills & calendar', goals: 'Savings goals', reports: 'Financial reports', categories: 'Categories', household: 'Household members', settings: 'Settings' };
@@ -257,27 +308,34 @@
     return `<select class="month-select" id="month-select" aria-label="Budget month">${monthOptions()}</select>`;
   }
   function sparkline() {
-    const vals = ['17,24 35,19 52,20 69,13 87,18 104,8 118,10'];
-    return `<svg class="balance-spark" viewBox="0 0 120 34" aria-hidden="true"><path d="M${vals[0]}" fill="none" stroke="#a4c1a6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 24 C31 25 34 14 51 20 S72 8 87 18 S101 8 118 10" fill="none" stroke="#e9b978" stroke-width="1" opacity=".8"/></svg>`;
+    const series = Finance.monthSeries(state.transactions, currentMonth(), 6, state.settings.periodStart);
+    const range = Math.max(1, ...series.map((month) => Math.abs(month.income - month.expenses)));
+    const points = series.map((month, index) => {
+      const x = 7 + index * 21.2;
+      const net = month.income - month.expenses;
+      const y = 17 - (net / range) * 12;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg class="balance-spark" viewBox="0 0 120 34" role="img" aria-label="Six-month household net cash flow"><polyline points="${points}" fill="none" stroke="#a4c1a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${(7 + (series.length - 1) * 21.2).toFixed(1)}" cy="${(17 - ((series.at(-1)?.income || 0) - (series.at(-1)?.expenses || 0)) / range * 12).toFixed(1)}" r="2.2" fill="#e9b978"/></svg>`;
   }
   function renderOverview() {
     const totals = currentTotals();
     const previous = currentTotals(previousMonth(currentMonth()));
     const net = totals.income - totals.expenses;
-    const title = renderHeading('A clear view of home.', 'Your money has a shape. See where it is moving this month.', renderMonthPicker());
+    const title = renderHeading('A clear view of home.', `Your money has a shape. See where it is moving in ${monthLabel(currentMonth())}.`, renderMonthPicker());
     return `${title}
       <section class="balance-card" aria-label="Household balance">
-        <div class="balance-main"><div class="balance-label"><i></i> Household balance</div><div class="balance-value">${money(householdBalance())}</div><div class="balance-sub"><span class="trend-pill">↗ ${trendPercent(householdBalance(), Finance.balance(state.openingBalance, state.transactions.filter((t) => t.date < `${currentMonth()}-01`)))}% this month</span><span>Across ${state.accounts.length} accounts</span></div></div>
+        <div class="balance-main"><div class="balance-label"><i></i> Household balance</div><div class="balance-value">${money(householdBalance())}</div><div class="balance-sub"><span class="trend-pill">↗ ${trendPercent(householdBalance(), Finance.balance(state.openingBalance, state.transactions.filter((t) => t.date < `${currentMonth()}-01`)))}% vs prior period</span><span>Across ${state.accounts.length} accounts</span></div></div>
         <div class="balance-side"><div><div class="balance-side-label">Net cash flow</div><strong>${net >= 0 ? '+' : '−'}${money(Math.abs(net))}</strong><small>${monthLabel(currentMonth())}</small></div>${sparkline()}</div>
       </section>
-      <section class="summary-grid" aria-label="Monthly summary">
+      <section class="summary-grid overview-summary" aria-label="Monthly summary">
         <article class="card summary-card"><div class="summary-label"><span class="summary-mark income">↙</span> Money in</div><div class="summary-value">${money(totals.income)}<small>${signedTrend(totals.income, previous.income)} vs last month</small></div></article>
         <article class="card summary-card"><div class="summary-label"><span class="summary-mark expense">↗</span> Money out</div><div class="summary-value">${money(totals.expenses)}<small>${signedTrend(totals.expenses, previous.expenses, true)} vs last month</small></div></article>
-        <article class="card summary-card"><div class="summary-label"><span class="summary-mark flow">⌁</span> Left to direct</div><div class="summary-value">${money(net)}<small>${net >= 0 ? 'a positive month so far' : 'spending is ahead of income'}</small></div></article>
+        <article class="card summary-card"><div class="summary-label"><span class="summary-mark flow">⌁</span> Left to direct</div><div class="summary-value">${money(net)}<small>${net >= 0 ? `positive in ${monthLabel(currentMonth())}` : 'spending is ahead of income'}</small></div></article>
       </section>
       ${renderOrbit()}
       <div class="dashboard-lower"><section class="card budget-mini"><div class="card-head"><div><h2>Budget pulse</h2><p>${money(budgetData().spent)} of ${money(budgetData().planned)} allocated</p></div><button class="text-link" data-go="budget">Open planner ↗</button></div>${renderBudgetRows(4)}</section>
-      <section class="card activity-mini"><div class="card-head"><div><h2>Recent movement</h2><p>Latest household activity</p></div><button class="text-link" data-go="transactions">See history ↗</button></div>${renderActivity(4)}</section></div>`;
+      <section class="card activity-mini"><div class="card-head"><div><h2>Recent movement</h2><p>Latest household activity · all time</p></div><button class="text-link" data-go="transactions">See history ↗</button></div>${renderActivity(4)}</section></div>`;
   }
   function previousMonth(key) {
     const [year, month] = key.split('-').map(Number);
@@ -293,17 +351,19 @@
   function renderOrbit() {
     const data = budgetData();
     const totals = currentTotals();
-    const nodes = data.lines.filter((line) => line.spent > 0 || line.planned > 0).slice(0, 8);
-    const positions = [[50, 16], [75, 26], [86, 57], [72, 83], [47, 88], [24, 76], [16, 47], [30, 22]];
-    const paths = `<ellipse class="orbit-path" cx="50%" cy="52%" rx="41%" ry="39%" transform="rotate(-8 50% 52%)"/><ellipse class="orbit-path alt" cx="50%" cy="52%" rx="32%" ry="48%" transform="rotate(29 50% 52%)"/><path class="orbit-path" d="M7% 56% C25% 8%, 55% 11%, 94% 52% C82% 91%, 43% 99%, 9% 61%"/><path class="orbit-link" d="M18% 49% Q33% 34% 50% 52% M75% 27% Q67% 44% 50% 52% M72% 82% Q60% 68% 50% 52% M25% 76% Q34% 63% 50% 52%"/>`;
-    const bubbles = nodes.map((line, index) => {
-      const point = positions[index % positions.length];
+    const nodes = orbitLines();
+    const mobileOrbitLines = nodes.slice(0, 6);
+    const mobileOrbitIds = new Set(mobileOrbitLines.map((line) => line.categoryId));
+    const supportingCategories = nodes.filter((line) => !mobileOrbitIds.has(line.categoryId)).map((line) => {
       const info = category(line.categoryId);
-      const size = line.utilization > 1 ? 43 : (line.utilization > .75 ? 39 : 35);
-      return `<button class="orbit-node ${line.utilization > .88 ? 'node-alert' : ''}" data-focus-category="${esc(line.categoryId)}" style="left:${point[0]}%;top:${point[1]}%;--node-size:${size}px;--node-color:${esc(info.color)}" aria-label="${esc(info.name)}, spent ${money(line.spent)} of ${money(line.planned)}"><span class="node-disc">${esc(info.icon)}</span><span class="node-name">${esc(info.name)}</span><span class="node-value">${money(line.spent)}</span></button>`;
+      return `<button class="orbit-mobile-category ${line.utilization >= 1 ? 'is-over' : ''}" data-orbit-detail="${esc(line.categoryId)}" style="--node-color:${esc(info.color)}" aria-label="Inspect ${esc(info.name)}: ${money(line.spent)} spent from ${money(line.planned)} planned"><span class="orbit-mobile-swatch">${orbitIconHtml(info.icon)}</span><span class="orbit-mobile-copy"><b>${esc(info.name)}</b><small>${money(line.spent)} spent · ${line.planned ? `${Math.round(line.utilization * 100)}% of ${money(line.planned)}` : 'No allocation'}</small></span><span class="orbit-mobile-chevron" aria-hidden="true">›</span></button>`;
     }).join('');
-    const particles = REDUCED_MOTION ? '' : `<circle class="orbit-flow" r="2.3"><animateMotion dur="13s" repeatCount="indefinite" path="M25 108 C98 8 342 12 416 104 C355 210 100 211 25 108"/></circle><circle class="orbit-flow flow-expense" r="1.8"><animateMotion dur="10s" repeatCount="indefinite" path="M410 130 C321 30 105 32 24 112 C105 193 323 202 410 130"/></circle>`;
-    return `<section class="card orbit-card"><div class="orbit-title"><div><h2>Living Orbit</h2><p>Category movement around your household balance</p></div><div class="orbit-legend"><span><i></i>Inflow</span><span><i></i>Outflow</span></div></div><div class="orbit-stage"><svg viewBox="0 0 440 230" preserveAspectRatio="none" aria-hidden="true"><ellipse class="orbit-path" cx="220" cy="119" rx="177" ry="86" transform="rotate(-8 220 119)"/><ellipse class="orbit-path alt" cx="220" cy="119" rx="135" ry="102" transform="rotate(29 220 119)"/><path class="orbit-path" d="M31 129 C62 29 193 18 404 118 C372 212 207 225 37 139"/><path class="orbit-link" d="M66 114 Q138 72 220 119 M330 59 Q294 92 220 119 M318 189 Q276 154 220 119 M105 178 Q151 143 220 119"/>${particles}</svg><div class="orbit-center"><small>Harper home</small><strong>${money(householdBalance())}</strong><span>${money(totals.income - totals.expenses)} net this month</span></div>${bubbles}</div><div class="orbit-footer"><span><b>${data.lines.length}</b> active envelopes</span><span>Choose an orbit to focus its budget ↗</span></div></section>`;
+    const particles = (mobile = false) => REDUCED_MOTION ? '' : mobile
+      ? `<circle class="orbit-v2-particle inflow" r="2.4"><animateMotion dur="16s" repeatCount="indefinite" path="M40 216 C82 52 264 52 324 214 C289 376 74 374 40 216"/></circle><circle class="orbit-v2-particle outflow" r="2"><animateMotion dur="13s" repeatCount="indefinite" path="M322 224 C268 56 88 58 42 218 C94 372 270 370 322 224"/></circle>`
+      : `<circle class="orbit-v2-particle inflow" r="3"><animateMotion dur="16s" repeatCount="indefinite" path="M96 252 C190 60 786 62 907 252 C790 460 211 458 96 252"/></circle><circle class="orbit-v2-particle outflow" r="2.4"><animateMotion dur="13s" repeatCount="indefinite" path="M910 260 C773 65 217 68 92 258 C228 452 779 455 910 260"/></circle>`;
+    const core = (mobile = false) => `<g class="orbit-v2-core" transform="translate(${mobile ? '180 215' : '500 270'})"><defs><clipPath id="${mobile ? 'orbit-v2-mobile' : 'orbit-v2-desktop'}-core-clip"><circle r="${mobile ? 58 : 68}"/></clipPath></defs><circle r="${mobile ? 76 : 88}" class="orbit-v2-pulse"/><circle r="${mobile ? 76 : 88}" class="orbit-v2-pulse second"/><circle r="${mobile ? 72 : 83}" class="orbit-v2-arc"/><circle r="${mobile ? 80 : 92}" class="orbit-v2-arc champagne"/><circle r="${mobile ? 58 : 68}" class="orbit-v2-core-bg"/><g clip-path="url(#${mobile ? 'orbit-v2-mobile' : 'orbit-v2-desktop'}-core-clip)" class="orbit-v2-waves"><path d="M-130 8q30-16 60 0t60 0t60 0t60 0t60 0v80h-300z" class="orbit-v2-wave one"/><path d="M-160 24q30-14 60 0t60 0t60 0t60 0t60 0t60 0v80h-360z" class="orbit-v2-wave two"/></g><g class="orbit-v2-core-copy" data-orbit-core-copy><text y="${mobile ? -30 : -36}" class="orbit-v2-core-label" data-orbit-core-label>${esc(state.settings.householdName)}</text><text y="${mobile ? -3 : -4}" class="orbit-v2-core-value" data-orbit-core-value>${money(householdBalance())}</text><text y="${mobile ? 17 : 20}" class="orbit-v2-core-detail" data-orbit-core-detail>${money(totals.income - totals.expenses)} net flow</text><text y="${mobile ? 31 : 36}" class="orbit-v2-core-detail secondary" data-orbit-core-secondary>${esc(monthLabel(currentMonth()))}</text></g></g>`;
+    const svgFrame = (mobile = false) => `<svg class="orbit-v2-svg ${mobile ? 'mobile' : 'desktop'}" data-orbit-frame="${mobile ? 'mobile' : 'desktop'}" viewBox="0 0 ${mobile ? '360 430' : '1000 540'}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Budget categories orbiting the household balance"><ellipse cx="${mobile ? 180 : 500}" cy="${mobile ? 215 : 270}" rx="${mobile ? 132 : 350}" ry="${mobile ? 175 : 215}" class="orbit-v2-path outer" transform="rotate(${mobile ? '-9' : '-7'} ${mobile ? '180 215' : '500 270'})"/><ellipse cx="${mobile ? 180 : 500}" cy="${mobile ? 215 : 270}" rx="${mobile ? 104 : 260}" ry="${mobile ? 110 : 130}" class="orbit-v2-path inner" transform="rotate(${mobile ? '24' : '25'} ${mobile ? '180 215' : '500 270'})"/><path d="${mobile ? 'M40 216 C82 52 264 52 324 214 C289 372 74 372 40 216' : 'M85 270 C195 58 774 62 920 262 C797 472 198 470 85 270'}" class="orbit-v2-path organic"/>${particles(mobile)}${core(mobile)}<g class="orbit-v2-nodes" data-orbit-nodes></g></svg>`;
+    return `<section class="card orbit-card orbit-v2-card"><div class="orbit-title"><div><h2>Living Orbit</h2><p>Category movement around your household balance</p></div><div class="orbit-legend"><span><i></i>Inflow</span><span><i></i>Outflow</span></div></div><div class="orbit-stage orbit-v2-stage orbit-paused">${svgFrame()}${svgFrame(true)}</div><div class="orbit-mobile-categories" aria-label="Additional budget categories">${supportingCategories}</div><div class="orbit-footer orbit-v2-footer"><span><b>${data.lines.length}</b> active envelopes</span><span class="orbit-v2-financial-summary">${money(totals.income)} in · ${money(totals.expenses)} out · ${money(totals.income - totals.expenses)} net</span><span class="orbit-desktop-hint">Hover to inspect · select an orbit to focus its budget ↗</span><span class="orbit-mobile-hint">Tap an orbit for budget details</span></div></section>`;
   }
   function renderBudgetRows(limit = 100) {
     const data = budgetData();
@@ -419,37 +479,100 @@
   }
 
   function monthSeries() {
-    const [year, month] = currentMonth().split('-').map(Number);
-    return Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(Date.UTC(year, month - 6 + index, 1));
-      const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
-      return { key, label: monthLabel(key, 'short'), ...Finance.totals(state.transactions, key, state.settings.periodStart) };
-    });
+    return Finance.monthSeries(state.transactions, currentMonth(), 6, state.settings.periodStart)
+      .map((month) => ({ ...month, label: monthLabel(month.key, 'short') }));
+  }
+  function compactMoney(cents) {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: state.settings.currency, notation: 'compact', maximumFractionDigits: 1 }).format(Number(cents || 0) / 100);
   }
   function renderTrendChart() {
+    return '<svg class="chart-svg" role="group" aria-label="Six month income and expense trend. Select a month for details." preserveAspectRatio="none"></svg>';
+  }
+  function chartGeometry(width, height) {
     const series = monthSeries();
-    const max = Math.max(1, ...series.map((month) => Math.max(month.income, month.expenses)));
-    const y = (value) => 150 - (value / max) * 122;
-    const x = (index) => 35 + index * 66;
+    width = Math.max(280, Math.round(width));
+    height = Math.max(220, Math.round(height));
+    const peak = Math.max(0, ...series.map((month) => Math.max(month.income, month.expenses)));
+    const roughStep = Math.max(1, peak / 3);
+    const power = 10 ** Math.floor(Math.log10(roughStep));
+    const normalized = roughStep / power;
+    const niceUnit = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 3 ? 3 : normalized <= 4 ? 4 : normalized <= 5 ? 5 : 10;
+    const step = niceUnit * power;
+    const max = Math.max(step * 3, step);
+    const compact = width < 520;
+    const top = compact ? 27 : 32;
+    const bottom = height - (compact ? 46 : 50);
+    const y = (value) => bottom - (value / max) * (bottom - top);
+    const left = compact ? 54 : 68;
+    const right = width - (compact ? 11 : 18);
+    const x = (index) => left + index * ((right - left) / Math.max(1, series.length - 1));
     const incomePath = series.map((month, index) => `${index ? 'L' : 'M'}${x(index)} ${y(month.income)}`).join(' ');
     const expensePath = series.map((month, index) => `${index ? 'L' : 'M'}${x(index)} ${y(month.expenses)}`).join(' ');
-    const grid = [0, 1, 2, 3].map((line) => `<line class="chart-gridline" x1="22" y1="${28 + line * 41}" x2="390" y2="${28 + line * 41}"/>`).join('');
-    const labels = series.map((month, index) => `<text class="chart-label" x="${x(index)}" y="173" text-anchor="middle">${esc(month.label)}</text>`).join('');
-    const points = series.map((month, index) => `<circle class="chart-point" cx="${x(index)}" cy="${y(month.income)}" r="3.2"/>`).join('');
-    return `<svg class="chart-svg" viewBox="0 0 410 180" role="img" aria-label="Six month income and expense trend">${grid}<path d="${incomePath}" class="chart-line-income"/><path d="${expensePath}" class="chart-line-expense"/>${points}${labels}</svg>`;
+    const grid = [0, 1, 2, 3].map((tick) => {
+      const value = tick * step;
+      const tickY = y(value);
+      return `<line class="chart-gridline" x1="${left}" y1="${tickY}" x2="${right}" y2="${tickY}"/><text class="chart-axis-label" x="${left - 9}" y="${tickY + 4}" text-anchor="end">${esc(compactMoney(value))}</text>`;
+    }).join('');
+    const points = series.map((month, index) => {
+      const selected = month.key === currentMonth();
+      const aria = month.hasCashflow
+        ? `${month.label}: income ${money(month.income)}, expenses ${money(month.expenses)}, net ${money(month.income - month.expenses)}`
+        : `${month.label}: no income or expense transactions recorded`;
+      const spacing = (right - left) / Math.max(1, series.length - 1);
+      const hitWidth = Math.min(spacing * .72, 64);
+      const hitX = Math.max(0, Math.min(width - hitWidth, x(index) - hitWidth / 2));
+      const activity = month.hasCashflow ? '' : `<text class="chart-empty-label" x="${x(index)}" y="${bottom - 26}" text-anchor="middle">No data</text>`;
+      const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(`${month.key}-01T00:00:00Z`));
+      return `<g class="chart-month ${selected ? 'selected' : ''} ${month.hasCashflow ? '' : 'no-cashflow'}" data-chart-month="${month.key}" tabindex="0" role="button" aria-pressed="${selected}" aria-label="${esc(aria)}"><title>${esc(aria)}</title><rect class="chart-month-hit" x="${hitX}" y="${top - 8}" width="${hitWidth}" height="${height - top - 12}" rx="8"/><line class="chart-selected-rule" x1="${x(index)}" y1="${top}" x2="${x(index)}" y2="${bottom}"/><circle class="chart-point chart-point-income" cx="${x(index)}" cy="${y(month.income)}" r="5"/><circle class="chart-point chart-point-expense" cx="${x(index)}" cy="${y(month.expenses)}" r="4.5"/><text class="chart-label" x="${x(index)}" y="${height - 22}" text-anchor="middle">${esc(monthName)}</text>${activity}</g>`;
+    }).join('');
+    return `${grid}<path d="${incomePath}" class="chart-line-income"/><path d="${expensePath}" class="chart-line-expense"/>${points}`;
+  }
+  function setupResponsiveChart() {
+    const svg = document.querySelector('.chart-svg');
+    if (!svg) return;
+    const draw = () => {
+      const rect = svg.getBoundingClientRect();
+      const width = Math.max(280, Math.round(rect.width));
+      const height = Math.max(220, Math.round(rect.height));
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      svg.innerHTML = chartGeometry(width, height);
+    };
+    draw();
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(draw);
+      observer.observe(svg);
+    } else {
+      window.addEventListener('resize', draw, { passive: true });
+    }
   }
   function renderReports() {
     const totals = currentTotals();
     const budget = Finance.budgetSummary(getBudgets(currentMonth()), state.transactions, state.categories, currentMonth(), state.settings.periodStart);
     const spend = Finance.spendingByCategory(state.transactions, state.categories, currentMonth(), state.settings.periodStart);
-    const ranked = [...state.categories].filter((item) => (spend.get(item.id) || 0) > 0).sort((a, b) => (spend.get(b.id) || 0) - (spend.get(a.id) || 0)).slice(0, 6);
-    const maxSpend = Math.max(1, ...ranked.map((item) => spend.get(item.id) || 0));
-    const categoryBars = ranked.map((item) => `<div class="report-bar-row"><span>${esc(item.name)}</span><span class="report-bar-bg"><i style="width:${(spend.get(item.id) / maxSpend) * 100}%;--bar-color:${esc(item.color)}"></i></span><b>${money(spend.get(item.id))}</b></div>`).join('');
-    const budgetLines = budget.lines.slice().sort((a, b) => b.spent - a.spent).slice(0, 6).map((line) => `<div class="report-bar-row"><span>${esc(categoryName(line.categoryId))}</span><span class="report-bar-bg"><i style="width:${Math.min(100, line.planned ? line.spent / line.planned * 100 : 0)}%;--bar-color:${line.utilization >= 1 ? 'var(--terra)' : 'var(--sage)'}"></i></span><b>${Math.round(line.utilization * 100)}%</b></div>`).join('');
+    const ranked = [...spend.entries()].filter(([, amount]) => amount > 0).map(([id, amount]) => ({ id, amount, category: category(id) })).sort((a, b) => b.amount - a.amount);
+    const categoryTotal = [...spend.values()].reduce((sum, amount) => sum + amount, 0);
+    const categoryBars = ranked.map((item) => {
+      const line = budget.lines.find((entry) => entry.categoryId === item.id);
+      const context = line ? `${money(item.amount)} of ${money(line.planned)} planned · ${line.remaining >= 0 ? `${money(line.remaining)} left` : `${money(Math.abs(line.remaining))} over`}` : `${money(item.amount)} · no budget allocation`;
+      const share = categoryTotal ? Math.round((item.amount / categoryTotal) * 100) : 0;
+      return `<div class="report-category-row" data-report-category-id="${esc(item.id)}"><div class="report-bar-row"><span>${esc(item.category.name)}</span><span class="report-bar-bg"><i style="width:${share}%;--bar-color:${esc(item.category.color)}"></i></span><b>${money(item.amount)}</b></div><small class="report-row-context" data-report-category-share="${share}">${share}% of expenses · ${context}</small></div>`;
+    }).join('');
+    const budgetLines = budget.lines.slice().sort((a, b) => b.spent - a.spent).map((line) => {
+      const percent = line.planned > 0 ? Math.round(line.utilization * 100) : null;
+      const over = line.spent > line.planned;
+      const amountContext = line.planned <= 0 && line.spent > 0 ? `${money(line.spent)} spent · no allocation` : `${money(line.spent)} actual · ${money(line.planned)} allocated · ${line.remaining >= 0 ? `${money(line.remaining)} remaining` : `${money(Math.abs(line.remaining))} over`}`;
+      const displayPercent = percent === null ? (line.spent ? 'No plan' : '0%') : `${percent}%`;
+      const width = line.planned > 0 ? Math.min(100, line.utilization * 100) : (line.spent > 0 ? 100 : 0);
+      return `<div class="report-plan-row ${over ? 'is-over' : ''}"><div class="report-bar-row"><span>${esc(categoryName(line.categoryId))}</span><span class="report-bar-bg ${over ? 'is-over' : ''}" aria-hidden="true"><i style="width:${width}%;--bar-color:${over ? 'var(--terra)' : 'var(--sage)'}"></i></span><b>${displayPercent}</b></div><small class="report-row-context">${amountContext}</small></div>`;
+    }).join('');
+    const selectedMonth = monthSeries().find((month) => month.key === currentMonth());
+    const monthDetail = selectedMonth?.hasCashflow
+      ? `${monthLabel(currentMonth())}: ${money(selectedMonth.income)} income · ${money(selectedMonth.expenses)} expenses · ${money(selectedMonth.income - selectedMonth.expenses)} net.`
+      : `${monthLabel(currentMonth())}: no income or expense transactions recorded.`;
     return `${renderHeading('Read the rhythm, not just the receipt.', 'Actuals come from posted household entries. Transfers stay outside spending.', renderMonthPicker())}
       <div class="stat-strip"><div class="stat-chip"><small>Income</small><b class="positive">${money(totals.income)}</b></div><div class="stat-chip"><small>Expenses</small><b>${money(totals.expenses)}</b></div><div class="stat-chip"><small>Cash flow</small><b class="${totals.income >= totals.expenses ? 'positive' : ''}">${money(totals.income - totals.expenses)}</b></div></div>
-      <section class="card chart-card"><div class="card-head"><div><h2>Cashflow over time</h2><p>Six-month view · ${monthLabel(currentMonth())} is the selected close</p></div><div class="chart-legend"><span><i></i>Income</span><span><i></i>Expenses</span></div></div>${renderTrendChart()}</section>
-      <div class="report-grid"><section class="card section-card"><div class="card-head"><div><h2>Where spending went</h2><p>${monthLabel(currentMonth())} posted expenses</p></div></div><div class="report-list">${categoryBars || '<div class="empty-state"><span>⌁</span><b>No expenses in this month</b><p>Post an expense to build the breakdown.</p></div>'}</div></section>
+      <section class="card chart-card"><div class="card-head"><div><h2>Cashflow over time</h2><p>Six-month view · ${monthLabel(currentMonth())} is selected</p></div><div class="chart-legend"><span><i></i>Income</span><span><i></i>Expenses</span></div></div>${renderTrendChart()}<div class="chart-inspect" id="chart-inspect" aria-live="polite"><strong>${monthLabel(currentMonth())} details</strong><span>${monthDetail}</span></div><div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div></section>
+      <div class="report-grid"><section class="card section-card"><div class="card-head"><div><h2>Where spending went</h2><p>${monthLabel(currentMonth())} posted expenses · <strong data-report-category-total>${money(categoryTotal)}</strong> categorized</p></div></div><div class="report-list">${categoryBars || '<div class="empty-state"><span>⌁</span><b>No expenses in this month</b><p>Post an expense to build the breakdown.</p></div>'}</div><p class="report-reconcile ${categoryTotal === totals.expenses ? 'is-reconciled' : ''}" data-report-expense-total="${totals.expenses}" data-report-category-cents="${categoryTotal}">${categoryTotal === totals.expenses ? `Category total matches ledger expenses (${money(totals.expenses)}).` : `Category total ${money(categoryTotal)} · ledger expenses ${money(totals.expenses)}.`}</p></section>
       <section class="card section-card"><div class="card-head"><div><h2>Plan vs actual</h2><p>${money(budget.spent)} of ${money(budget.planned)} allocated</p></div></div><div class="report-list">${budgetLines}</div></section></div>
       <section class="card section-card" style="margin-top:11px"><div class="card-head"><div><h2>Reconciliation notes</h2><p>How this workspace keeps the numbers consistent</p></div></div><div class="privacy-note">Income and expense totals are derived from the transaction ledger. Savings contributions and withdrawals are transfers tied to goals; they change goal progress but do not inflate household income or expenses. Bill payments appear once as expenses and are linked to their recurring bill cycle.</div></section>`;
   }
@@ -481,7 +604,7 @@
 
   function bindPageControls() {
     const monthSelect = document.getElementById('month-select');
-    if (monthSelect) monthSelect.addEventListener('change', () => { ui.viewMonth = monthSelect.value; render(); });
+    if (monthSelect) monthSelect.addEventListener('change', () => { persistViewMonth(monthSelect.value); render(); });
     const search = document.getElementById('transaction-search');
     if (search) search.addEventListener('input', () => {
       ui.transactionSearch = search.value;
@@ -499,9 +622,320 @@
     const currency = document.getElementById('setting-currency');
     if (currency) currency.addEventListener('change', () => { state.settings.currency = currency.value; save(); render(); toast(`Currency changed to ${currency.value}.`); });
     const period = document.getElementById('setting-period');
-    if (period) period.addEventListener('change', () => { state.settings.periodStart = Number(period.value); save(); toast(`Budget period starts on day ${period.value}.`); });
+    if (period) period.addEventListener('change', () => { state.settings.periodStart = Number(period.value); save(); render(); toast(`Budget period starts on day ${period.value}.`); });
     const importFile = document.getElementById('import-file');
     if (importFile) importFile.addEventListener('change', (event) => { handleImport(event.target.files[0]); event.target.value = ''; });
+    document.getElementById('mobile-menu')?.addEventListener('click', openMoreMenu);
+    bindLivingOrbitV2();
+    setupResponsiveChart();
+    const chart = document.querySelector('.chart-svg');
+    if (chart) {
+      const tooltip = document.getElementById('chart-tooltip');
+      const inspectPoint = (point, event) => {
+        const detail = monthSeries().find((month) => month.key === point.dataset.chartMonth);
+        if (!detail || !tooltip) return;
+        const rect = document.querySelector('.chart-card').getBoundingClientRect();
+        const pointRect = point.getBoundingClientRect();
+        const clientX = event?.clientX || pointRect.left + pointRect.width / 2;
+        const clientY = event?.clientY || pointRect.top + pointRect.height / 2;
+        tooltip.innerHTML = `<b>${esc(monthLabel(detail.key))}</b><span>Income ${money(detail.income)}</span><span>Expenses ${money(detail.expenses)}</span><span>Net ${money(detail.income - detail.expenses)}</span>${detail.hasCashflow ? '' : '<small>No income or expense activity recorded</small>'}`;
+        tooltip.style.left = `${Math.max(12, Math.min(rect.width - 190, clientX - rect.left + 12))}px`;
+        tooltip.style.top = `${Math.max(62, Math.min(rect.height - 116, clientY - rect.top + 12))}px`;
+        tooltip.hidden = false;
+      };
+      chart.addEventListener('pointerover', (event) => {
+        const point = event.target.closest('[data-chart-month]');
+        if (point && event.pointerType === 'mouse') inspectPoint(point, event);
+      });
+      chart.addEventListener('pointermove', (event) => {
+        const point = event.target.closest('[data-chart-month]');
+        if (point && event.pointerType === 'mouse') inspectPoint(point, event);
+      });
+      chart.addEventListener('pointerleave', () => { if (document.activeElement?.matches('[data-chart-month]')) return; if (tooltip) tooltip.hidden = true; });
+      chart.addEventListener('focusin', (event) => { const point = event.target.closest('[data-chart-month]'); if (point) inspectPoint(point); });
+      chart.addEventListener('focusout', () => { if (tooltip) tooltip.hidden = true; });
+      chart.addEventListener('click', (event) => {
+        const point = event.target.closest('[data-chart-month]');
+        if (point) { persistViewMonth(point.dataset.chartMonth); render(); }
+      });
+      chart.addEventListener('keydown', (event) => {
+        const point = event.target.closest('[data-chart-month]');
+        if (!point) return;
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); persistViewMonth(point.dataset.chartMonth); render(); }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          const points = [...chart.querySelectorAll('[data-chart-month]')];
+          points[points.indexOf(point) + (event.key === 'ArrowRight' ? 1 : -1)]?.focus();
+        }
+      });
+    }
+  }
+
+  function bindLivingOrbitV2() {
+    // One controller owns the single rAF loop, observers and timers. Re-renders destroy it first.
+    orbitController?.destroy();
+    orbitController = null;
+    const stage = document.querySelector('.orbit-v2-stage');
+    if (!stage) return;
+    orbitController = createOrbitController(stage);
+  }
+
+  function createOrbitController(stage) {
+    const reduced = REDUCED_MOTION;
+    const lines = orbitLines();
+    const maxPlan = Math.max(1, ...lines.map((line) => Number(line.planned) || 0));
+    const net = currentTotals().income - currentTotals().expenses;
+    const balance = householdBalance();
+    const home = {
+      label: state.settings.householdName,
+      value: money(balance),
+      rawBalance: balance,
+      detail: `${money(net)} net flow`,
+      secondary: monthLabel(currentMonth()),
+      over: false,
+    };
+    const lineMap = new Map(lines.map((line) => [line.categoryId, line]));
+    const copies = [...stage.querySelectorAll('[data-orbit-core-copy]')];
+    const valueNodes = [...stage.querySelectorAll('[data-orbit-core-value]')];
+    const frames = [
+      { key: 'desktop', svg: stage.querySelector('.orbit-v2-svg.desktop'), cx: 500, cy: 270, inner: { rx: 260, ry: 130, speed: .052 }, outer: { rx: 350, ry: 215, speed: .037 }, innerCount: 4, minR: 20, maxR: 28, labelGap: 18, amountGap: 10, phaseOffset: 1.885 },
+      { key: 'mobile', svg: stage.querySelector('.orbit-v2-svg.mobile'), cx: 180, cy: 215, inner: { rx: 104, ry: 110, speed: .042 }, outer: { rx: 132, ry: 175, speed: .042 }, innerCount: 3, minR: 16, maxR: 22, labelGap: 12, amountGap: 10, phaseOffset: Math.PI },
+    ].filter((frame) => frame.svg);
+    let models = [];
+    let raf = 0;
+    let running = false;
+    let tPrev = 0;
+    let tStart = 0;
+    let angle = 0;
+    let speed = 1;
+    let hot = null;
+    let counted = reduced;
+    let visible = true;
+    let swapTimer = 0;
+    let observer = null;
+
+    function setCore(categoryId = '') {
+      const line = categoryId ? lineMap.get(categoryId) : null;
+      const over = Boolean(line && Number(line.planned) > 0 && line.spent > line.planned);
+      const remaining = line ? Number(line.planned) - line.spent : 0;
+      const percent = line && Number(line.planned) > 0 ? Math.round(line.utilization * 100) : null;
+      const label = line ? categoryName(line.categoryId) : home.label;
+      const value = line ? money(line.spent) : home.value;
+      const detail = line ? `${money(Number(line.planned))} planned` : home.detail;
+      const secondary = line ? (percent === null ? 'No allocation' : `${percent}% used · ${money(Math.abs(remaining))} ${remaining < 0 ? 'over' : 'left'}`) : home.secondary;
+      stage.querySelectorAll('[data-orbit-core-label]').forEach((node) => { node.textContent = label; });
+      valueNodes.forEach((node) => { node.textContent = value; });
+      stage.querySelectorAll('[data-orbit-core-detail]').forEach((node) => { node.textContent = detail; });
+      stage.querySelectorAll('[data-orbit-core-secondary]').forEach((node) => { node.textContent = secondary; });
+      copies.forEach((node) => node.classList.toggle('is-over', over));
+      fitCoreText();
+    }
+    function fitCoreText() {
+      stage.querySelectorAll('.orbit-v2-core-copy text').forEach((node) => {
+        const mobile = Boolean(node.closest('.orbit-v2-svg.mobile'));
+        const radius = mobile ? 58 : 68;
+        const y = Number(node.getAttribute('y')) || 0;
+        const kind = node.getAttribute('class') || '';
+        const base = kind.includes('core-value') ? (mobile ? 18 : 22)
+          : kind.includes('core-label') ? (mobile ? 8 : 9.5)
+          : kind.includes('secondary') ? (mobile ? 8 : 9)
+          : (mobile ? 9 : 10.5);
+        const minimum = kind.includes('core-value') ? (mobile ? 11 : 13) : 7;
+        const maxWidth = 2 * Math.sqrt(Math.max(1, radius * radius - y * y)) * .72;
+        let size = base;
+        node.removeAttribute('textLength');
+        node.removeAttribute('lengthAdjust');
+        node.style.fontSize = `${size}px`;
+        while (size > minimum && node.getComputedTextLength() > maxWidth) {
+          size -= .5;
+          node.style.fontSize = `${size}px`;
+        }
+        if (node.getComputedTextLength() > maxWidth) {
+          node.setAttribute('textLength', maxWidth.toFixed(1));
+          node.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        }
+      });
+    }
+    function swapCore(categoryId = '') {
+      window.clearTimeout(swapTimer);
+      copies.forEach((node) => node.classList.add('is-fading'));
+      swapTimer = window.setTimeout(() => {
+        setCore(categoryId);
+        copies.forEach((node) => node.classList.remove('is-fading'));
+      }, reduced ? 0 : 130);
+    }
+    function preview(categoryId = '') {
+      hot = categoryId ? models.find((model) => model.id === categoryId) || null : null;
+      models.forEach((model) => {
+        const active = model.id === categoryId;
+        model.node.classList.toggle('is-previewed', active);
+        model.node.classList.toggle('is-dimmed', Boolean(categoryId) && !active);
+        model.node.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      frames.forEach((frame) => frame.svg.classList.toggle('is-inspecting', Boolean(categoryId)));
+      stage.classList.toggle('is-inspecting', Boolean(categoryId));
+      swapCore(categoryId);
+    }
+    function position(model, elapsed, staticFrame) {
+      const k = staticFrame || reduced ? 1 : Math.max(0, Math.min(1, (elapsed - model.index * 90) / 1500));
+      const e = 1 - Math.pow(1 - k, 4);
+      const a = model.phase + angle * model.ring.speed - (1 - e) * 2.6;
+      const x = model.cx + model.ring.rx * e * Math.cos(a);
+      const y = model.cy + model.ring.ry * e * Math.sin(a);
+      const nameY = model.r + model.labelGap;
+      const amountY = nameY + model.amountGap;
+      model.node.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+      model.node.setAttribute('opacity', e.toFixed(3));
+      model.name.setAttribute('x', '0');
+      model.amount.setAttribute('x', '0');
+      model.name.setAttribute('y', nameY.toFixed(2));
+      model.amount.setAttribute('y', amountY.toFixed(2));
+      model.name.setAttribute('text-anchor', 'middle');
+      model.amount.setAttribute('text-anchor', 'middle');
+    }
+    function tick(t) {
+      if (!running) return;
+      const dt = Math.min((t - tPrev) / 1000, .05);
+      const elapsed = t - tStart;
+      tPrev = t;
+      speed += ((hot ? 0 : 1) - speed) * (1 - Math.exp(-dt * 5));
+      angle += dt * speed;
+      models.forEach((model) => position(model, elapsed, false));
+      if (stage.classList.contains('is-entering') && elapsed >= 1500 + Math.max(0, models.length - 1) * 90) stage.classList.remove('is-entering');
+      if (!counted && !hot) {
+        const k = Math.max(0, Math.min(1, elapsed / 1800));
+        const eased = 1 - Math.pow(1 - k, 4);
+        valueNodes.forEach((node) => { node.textContent = money(Math.round(home.rawBalance * eased)); });
+        fitCoreText();
+        if (k >= 1) { counted = true; valueNodes.forEach((node) => { node.textContent = home.value; }); fitCoreText(); }
+      }
+      stage.dataset.orbitFrames = String(Number(stage.dataset.orbitFrames || 0) + 1);
+      raf = window.requestAnimationFrame(tick);
+    }
+    function start() {
+      if (running || reduced) return;
+      running = true;
+      tPrev = performance.now();
+      if (!tStart) tStart = tPrev;
+      stage.dataset.orbitLoops = '1';
+      raf = window.requestAnimationFrame(tick);
+    }
+    function stop() {
+      if (!running) return;
+      running = false;
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+      stage.dataset.orbitLoops = '0';
+    }
+    function setVisible(next) {
+      visible = next;
+      stage.classList.toggle('orbit-paused', !visible);
+      frames.forEach((frame) => {
+        if (visible) frame.svg.unpauseAnimations?.();
+        else frame.svg.pauseAnimations?.();
+      });
+      if (visible) start(); else stop();
+    }
+    function onVisibilityChange() {
+      if (document.hidden) stop();
+      else if (visible) start();
+    }
+    function onResize() {
+      fitCoreText();
+    }
+    function buildFrame(frame, frameLines) {
+      const holder = frame.svg.querySelector('[data-orbit-nodes]');
+      if (!holder) return;
+      holder.replaceChildren();
+      const groups = [[], []];
+      frameLines.forEach((line, index) => groups[index < frame.innerCount ? 0 : 1].push(line));
+      groups.forEach((group, ringIndex) => {
+        const ring = ringIndex ? frame.outer : frame.inner;
+        group.forEach((line, index) => {
+          const info = category(line.categoryId);
+          const planned = Math.max(0, Number(line.planned) || 0);
+          const r = Math.round(frame.minR + (frame.maxR - frame.minR) * Math.sqrt(planned / maxPlan));
+          const over = planned > 0 && line.spent > planned;
+          const node = svgEl('g', { class: `orbit-v2-node${over ? ' is-over' : ''}`, tabindex: '0', role: 'button', 'aria-pressed': 'false' });
+          node.dataset.orbitV2Category = line.categoryId;
+          node.dataset.orbitV2Mobile = String(frame.key === 'mobile');
+          node.setAttribute('aria-label', `${info.name}, ${money(line.spent)} spent of ${money(line.planned)} planned${over ? ', over budget' : ''}`);
+          node.appendChild(svgEl('circle', { r: Math.max(28, r + 8), class: 'orbit-v2-hit' }));
+          const planet = svgEl('g', { class: 'orbit-v2-planet' });
+          planet.appendChild(svgEl('circle', { r, class: 'orbit-v2-planet-base' }));
+          planet.appendChild(svgEl('circle', { r, class: 'orbit-v2-rim' }));
+          planet.appendChild(orbitIconNode(info.icon, Math.round(r * 1.05)));
+          if (over) planet.appendChild(svgEl('circle', { r: r + 3, class: 'orbit-v2-over-ring' }));
+          node.appendChild(planet);
+          const name = svgEl('text', { class: 'orbit-v2-name' });
+          name.textContent = info.name;
+          const amount = svgEl('text', { class: `orbit-v2-amount${over ? ' is-over' : ''}` });
+          amount.textContent = money(line.spent);
+          node.append(name, amount);
+          holder.appendChild(node);
+          const phase = (index / group.length) * Math.PI * 2 + (ringIndex ? frame.phaseOffset : 0);
+          const model = { id: line.categoryId, node, planet, name, amount, r, ring, ringIndex, phase, frame: frame.key, cx: frame.cx, cy: frame.cy, labelGap: frame.labelGap, amountGap: frame.amountGap, index: models.filter((item) => item.frame === frame.key).length };
+          models.push(model);
+          const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+          node.addEventListener('pointerenter', (event) => { if (event.pointerType !== 'touch') preview(model.id); });
+          node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch' && !isMobile()) preview(); });
+          node.addEventListener('focus', () => preview(model.id));
+          node.addEventListener('blur', () => { if (!isMobile()) preview(); });
+          const select = () => {
+            preview(model.id);
+            if (isMobile()) showOrbitDetail(model.id, () => preview());
+            else { ui.focusCategory = model.id; changeRoute('budget', { keepFocus: true }); }
+          };
+          node.addEventListener('click', select);
+          node.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
+            if (event.key === 'Escape') preview();
+          });
+        });
+      });
+    }
+
+    frames.forEach((frame) => buildFrame(frame, frame.key === 'mobile' ? lines.slice(0, 6) : lines));
+    setCore();
+    if (!reduced) stage.classList.add('is-entering');
+    if (reduced) {
+      models.forEach((model) => position(model, 0, true));
+      stage.classList.remove('is-entering');
+      stage.dataset.orbitLoops = '0';
+      stage.classList.remove('orbit-paused');
+      frames.forEach((frame) => frame.svg.classList.remove('is-paused'));
+    } else if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver((entries) => setVisible(entries.some((entry) => entry.isIntersecting)), { threshold: .08 });
+      observer.observe(stage);
+    } else {
+      setVisible(true);
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('resize', onResize, { passive: true });
+    return {
+      destroy() {
+        stop();
+        observer?.disconnect();
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('resize', onResize);
+        window.clearTimeout(swapTimer);
+      },
+    };
+  }
+
+  function showOrbitDetail(categoryId, onClose) {
+    const line = budgetData().lines.find((item) => item.categoryId === categoryId);
+    if (!line) return;
+    const info = category(categoryId);
+    const remaining = line.planned - line.spent;
+    const percent = line.planned > 0 ? Math.round(line.utilization * 100) : null;
+    const root = document.getElementById('overlay-root');
+    root.innerHTML = `<div class="overlay-backdrop" data-close-overlay><section class="drawer mobile-sheet orbit-detail-sheet" role="dialog" aria-modal="true" aria-labelledby="orbit-detail-title"><header class="drawer-head"><div><h2 id="orbit-detail-title">${esc(info.name)}</h2><p>${esc(monthLabel(currentMonth()))} budget orbit</p></div><button class="icon-button" type="button" data-close-drawer aria-label="Close category details">×</button></header><div class="drawer-body"><div class="orbit-detail-total"><span class="category-swatch" style="--swatch:${esc(info.color)}"></span><span><small>Spent this period</small><strong>${money(line.spent)}</strong></span></div><div class="orbit-detail-track"><i class="${remaining < 0 ? 'is-over' : ''}" style="width:${line.planned > 0 ? Math.min(100, line.utilization * 100) : (line.spent ? 100 : 0)}%;--fill:${esc(info.color)}"></i></div><div class="orbit-detail-stats"><span>Planned<b>${money(line.planned)}</b></span><span>${remaining >= 0 ? 'Remaining' : 'Over plan'}<b>${money(Math.abs(remaining))}</b></span><span>Utilization<b>${percent === null ? 'No allocation' : `${percent}%`}</b></span></div><p class="orbit-detail-note">${line.planned <= 0 && line.spent > 0 ? 'This category has spending but no planned allocation.' : (remaining < 0 ? `${money(Math.abs(remaining))} beyond this category’s plan.` : `${money(remaining)} remains in this category’s plan.`)}</p><button class="button button-soft orbit-detail-action" type="button" data-focus-category="${esc(categoryId)}">Open budget planner</button></div></section></div>`;
+    const closeOrbitDetail = () => { closeDrawer(); onClose?.(); };
+    root.querySelector('[data-close-drawer]')?.addEventListener('click', closeOrbitDetail);
+    root.querySelector('[data-close-overlay]')?.addEventListener('click', (event) => { if (event.target === event.currentTarget) closeOrbitDetail(); });
+    root.querySelector('[data-close-drawer]')?.focus();
+    document.addEventListener('keydown', function closeOrbitOnEscape(event) { if (event.key === 'Escape') closeOrbitDetail(); }, { once: true });
   }
 
   function showDrawer(options) {
@@ -760,7 +1194,7 @@
     if (!window.confirm('Restore the original Harper household sample? Your local changes will be replaced.')) return;
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, clone(seed)); localStorage.removeItem(STORAGE_KEY);
-    ui.viewMonth = DEMO_MONTH; ui.focusCategory = ''; ui.transactionSearch = ''; ui.transactionType = 'all';
+    persistViewMonth(DEMO_MONTH); ui.focusCategory = ''; ui.transactionSearch = ''; ui.transactionType = 'all';
     ui.transactionCategory = 'all'; ui.transactionMember = 'all';
     save(); render(); toast('Demo household restored.');
   }
@@ -788,7 +1222,8 @@
     }
     if (target.dataset.go) { changeRoute(target.dataset.go, { keepFocus: true }); return; }
     if (target.dataset.action) { handleAction(target.dataset.action); return; }
-    if (target.dataset.focusCategory) { ui.focusCategory = target.dataset.focusCategory; changeRoute('budget', { keepFocus: true }); return; }
+    if (target.dataset.orbitDetail) { showOrbitDetail(target.dataset.orbitDetail); return; }
+    if (target.dataset.focusCategory) { if (document.querySelector('#overlay-root .drawer')) closeDrawer(); ui.focusCategory = target.dataset.focusCategory; changeRoute('budget', { keepFocus: true }); return; }
     if (target.id === 'sidebar-quick' || target.id === 'top-add' || target.id === 'mobile-capture' || target.id === 'mobile-nav-add') { openAddTransaction(); return; }
     if (target.id === 'command-trigger') { openCommandPalette(); return; }
     if (target.id === 'mobile-more') { openMoreMenu(); return; }
@@ -829,7 +1264,7 @@
   }
 
   function openMoreMenu() {
-    const links = [['reports', 'Financial reports', '⌁'], ['goals', 'Savings goals', '✳'], ['categories', 'Categories', '◈'], ['household', 'Household members', '♧'], ['settings', 'Settings', '⚙']];
+    const links = [['reports', 'Financial reports', '⌁'], ['categories', 'Categories', '◈'], ['household', 'Household members', '♧'], ['settings', 'Settings', '⚙']];
     const body = `<div class="command-results">${links.map(([route, label, icon]) => `<a href="#/${route}" data-route="${route}" class="command-option"><span class="nav-icon">${icon}</span>${label}<span style="margin-left:auto">↗</span></a>`).join('')}</div>`;
     showDrawer({ title: 'More of your workspace', subtitle: 'Open a financial module and keep your place in the household.', body, submitLabel: 'Done', onSave: () => {} });
   }
@@ -885,6 +1320,8 @@
   }
 
   function boot() {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
     document.querySelectorAll('.switcher-copy b').forEach((node) => { node.textContent = state.settings.householdName; });
     attachGlobalHandlers();
     if (!state.budgetHistory) state.budgetHistory = { '2026-10': clone(state.budgets).map((line) => ({ ...line, amount: line.categoryId === 'food' ? 80000 : line.categoryId === 'lifestyle' ? 30000 : line.amount })) };

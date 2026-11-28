@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#142b26">
   <meta name="description" content="HomeLedger OS — a calm, living map of your household finances.">
   <title>HomeLedger OS — Living Orbit</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='24' fill='%23142b26'/%3E%3Cellipse cx='24' cy='24' rx='17' ry='7' fill='none' stroke='%23d7e5c6' stroke-width='2' transform='rotate(-25 24 24)'/%3E%3Cellipse cx='24' cy='24' rx='13' ry='5' fill='none' stroke='%2383a994' stroke-width='2' transform='rotate(42 24 24)'/%3E%3Ccircle cx='24' cy='24' r='3' fill='%23e9b978'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./finance.js"></script>
   <script defer src="./app.js"></script>
@@ -45,7 +46,7 @@
 
     <main class="workspace">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark compact"><i></i><i></i><i></i></span><b>homeledger<span>OS</span></b></div>
+        <div class="mobile-brand"><span class="brand-mark compact"><i></i><i></i><i></i></span><b>homeledger<span>OS</span></b><button class="mobile-capture-button" id="mobile-capture" aria-label="Quick entry">＋</button><button class="mobile-menu-button" id="mobile-menu" aria-label="More workspace modules">☰</button></div>
         <div class="breadcrumb"><span>Harper household</span><b>/</b><strong id="page-label">Overview</strong></div>
         <div class="top-actions">
           <span class="offline-indicator"><i></i> Private & offline</span>
@@ -54,18 +55,17 @@
           <button class="button button-primary top-add" id="top-add"><span>＋</span> Add entry</button>
         </div>
       </header>
-      <div class="mobile-month" id="mobile-month"><span>November 2026</span><button class="icon-button" id="mobile-capture" aria-label="Add entry">＋</button></div>
+      <div class="mobile-month" id="mobile-month"><span>November 2026</span></div>
       <div class="content-layout">
         <section class="page-content" id="page-content" tabindex="-1" aria-live="polite"></section>
         <aside class="intelligence" id="intelligence" aria-label="Financial intelligence"></aside>
       </div>
       <nav class="mobile-nav" aria-label="Mobile navigation">
-        <a href="#/overview" data-route="overview"><span>◌</span><small>Home</small></a>
-        <a href="#/transactions" data-route="transactions"><span>⇄</span><small>Activity</small></a>
+        <a href="#/overview" data-route="overview"><span>◉</span><small>Orbit</small></a>
+        <a href="#/transactions" data-route="transactions"><span>⇄</span><small>Ledger</small></a>
         <a href="#/budget" data-route="budget"><span>◒</span><small>Budget</small></a>
-        <button id="mobile-nav-add" aria-label="Quick capture"><span>＋</span></button>
         <a href="#/bills" data-route="bills"><span>▣</span><small>Bills</small></a>
-        <button id="mobile-more"><span>•••</span><small>More</small></button>
+        <a href="#/goals" data-route="goals"><span>✳</span><small>Savings</small></a>
       </nav>
     </main>
   </div>

@@ -1,0 +1,446 @@
+{
+  "pass": [
+    "initial entrance is staggered (some planet opacity < 1)",
+    "exactly one rAF loop active",
+    "planets physically move along the orbit",
+    "rAF frames advance continuously",
+    "still exactly one loop after time",
+    "planets keep orbiting after entrance settles",
+    "entrance settles to full opacity",
+    "core count-up finishes at household balance",
+    "editorial serif core typography is proportional",
+    "category label/amount typography is readable",
+    "vector icons rendered from app data",
+    "core breathing/ripple/arc/wave animations present",
+    "no NaN or Infinity rendered",
+    "all core text stays inside the circle",
+    "all planets share one soft-sage background",
+    "all icons use one forest-green outline style",
+    "background, icon, name and amount share one planet parent group",
+    "each planet is one solid circle with no split fill",
+    "labels do not overlap at settled desktop state",
+    "labels never cover the central core or neighboring planets",
+    "hover preview marks one active node",
+    "hover preview dims other planets",
+    "hover updates core label to category",
+    "pointer leave restores household balance core",
+    "focus changes core and aria-pressed",
+    "click opens focused budget planner",
+    "loop count remains one after route rebuild",
+    "no horizontal overflow at 1440px",
+    "core text fits at 1440px",
+    "labels clear core and planets at 1440px",
+    "no horizontal overflow at 1280px",
+    "core text fits at 1280px",
+    "labels clear core and planets at 1280px",
+    "no horizontal overflow at 1024px",
+    "core text fits at 1024px",
+    "labels clear core and planets at 1024px",
+    "no horizontal overflow at 768px",
+    "core text fits at 768px",
+    "labels clear core and planets at 768px",
+    "no horizontal overflow at 430px",
+    "core text fits at 430px",
+    "labels clear core and planets at 430px",
+    "dedicated mobile orbit visible at 430px",
+    "mobile planets meet 44px touch target at 430px",
+    "mobile planets clear bottom nav at 430px",
+    "all ten categories reachable at 430px",
+    "no horizontal overflow at 390px",
+    "core text fits at 390px",
+    "labels clear core and planets at 390px",
+    "dedicated mobile orbit visible at 390px",
+    "mobile planets meet 44px touch target at 390px",
+    "mobile planets clear bottom nav at 390px",
+    "all ten categories reachable at 390px",
+    "no horizontal overflow at 360px",
+    "core text fits at 360px",
+    "labels clear core and planets at 360px",
+    "dedicated mobile orbit visible at 360px",
+    "mobile planets meet 44px touch target at 360px",
+    "mobile planets clear bottom nav at 360px",
+    "all ten categories reachable at 360px",
+    "mobile tap opens category detail sheet",
+    "long balance $1,234,567.89 fits inside core",
+    "reduced motion disables rAF loop",
+    "reduced motion freezes planets",
+    "reduced motion disables core CSS animation",
+    "reduced motion keeps full balance readable",
+    "no page errors in reduced motion",
+    "no page errors",
+    "no console errors",
+    "no failed requests",
+    "no external requests"
+  ],
+  "fail": [],
+  "evidence": {
+    "early": {
+      "opacities": [
+        0.306,
+        0.104,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "loops": "1"
+    },
+    "motion": {
+      "before": {
+        "transform": "translate(482.05 231.30)",
+        "frames": 5,
+        "loops": "1"
+      },
+      "after": {
+        "transform": "translate(741.60 254.71)",
+        "frames": 40,
+        "loops": "1"
+      }
+    },
+    "settled": {
+      "opacities": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "core": "$26,354.11",
+      "nameFont": "13px",
+      "amountFont": "11px",
+      "coreFont": "22px",
+      "iconPaths": 36,
+      "animations": [
+        "orbit-v2-breathe",
+        "orbit-v2-pulse",
+        "orbit-v2-spin",
+        "orbit-v2-wave"
+      ],
+      "nan": false
+    },
+    "steadyMotion": {
+      "before": {
+        "transform": "translate(757.32 288.62)",
+        "frames": 154,
+        "loops": "1"
+      },
+      "after": {
+        "transform": "translate(755.51 294.07)",
+        "frames": 203,
+        "loops": "1"
+      }
+    },
+    "visual": {
+      "radius": 68,
+      "texts": [
+        {
+          "text": "Harper household",
+          "farthest": 59.30264748023978
+        },
+        {
+          "text": "$26,354.11",
+          "farthest": 52.903240644805884
+        },
+        {
+          "text": "$4,271.10 net flow",
+          "farthest": 49.50174918190953
+        },
+        {
+          "text": "November 2026",
+          "farthest": 50.07395197603766
+        }
+      ],
+      "planets": [
+        "rgb(229, 236, 229)"
+      ],
+      "iconStrokes": [
+        "rgb(36, 72, 59)"
+      ],
+      "iconPathWidths": [
+        "non-scaling-stroke"
+      ],
+      "iconTextNodes": 0,
+      "nodes": 10,
+      "structureOk": true,
+      "solidPlanet": true,
+      "overlaps": 0,
+      "coreHits": 0,
+      "planetHits": 0
+    },
+    "hover": {
+      "previewed": 1,
+      "dimmed": 9,
+      "label": "Food & market",
+      "value": "$1,063.90",
+      "fading": 0
+    },
+    "restored": {
+      "label": "Harper household",
+      "dimmed": 0
+    },
+    "focus": {
+      "label": "Utilities",
+      "pressed": "true"
+    },
+    "click": "Food & market, in focus.",
+    "afterRerender": {
+      "loops": "1",
+      "frames": 20
+    },
+    "viewport-1440": {
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "overflow": false,
+      "desktopVisible": true,
+      "mobileVisible": false,
+      "stageHeight": 500,
+      "loops": "1"
+    },
+    "viewport-1280": {
+      "viewport": 1280,
+      "scrollWidth": 1280,
+      "overflow": false,
+      "desktopVisible": true,
+      "mobileVisible": false,
+      "stageHeight": 500,
+      "loops": "1"
+    },
+    "viewport-1024": {
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "overflow": false,
+      "desktopVisible": true,
+      "mobileVisible": false,
+      "stageHeight": 471,
+      "loops": "1"
+    },
+    "viewport-768": {
+      "viewport": 768,
+      "scrollWidth": 768,
+      "overflow": false,
+      "desktopVisible": true,
+      "mobileVisible": false,
+      "stageHeight": 430,
+      "loops": "1"
+    },
+    "viewport-430": {
+      "viewport": 430,
+      "scrollWidth": 430,
+      "overflow": false,
+      "desktopVisible": false,
+      "mobileVisible": true,
+      "stageHeight": 404,
+      "loops": "1"
+    },
+    "touch-430": {
+      "count": 6,
+      "supporting": 4,
+      "boxes": [
+        {
+          "w": 56,
+          "h": 56,
+          "bottom": 655,
+          "overNav": false
+        },
+        {
+          "w": 53,
+          "h": 53,
+          "bottom": 719,
+          "overNav": false
+        },
+        {
+          "w": 53,
+          "h": 53,
+          "bottom": 541,
+          "overNav": false
+        },
+        {
+          "w": 53,
+          "h": 53,
+          "bottom": 613,
+          "overNav": false
+        },
+        {
+          "w": 53,
+          "h": 53,
+          "bottom": 508,
+          "overNav": false
+        },
+        {
+          "w": 53,
+          "h": 53,
+          "bottom": 790,
+          "overNav": false
+        }
+      ]
+    },
+    "viewport-390": {
+      "viewport": 390,
+      "scrollWidth": 390,
+      "overflow": false,
+      "desktopVisible": false,
+      "mobileVisible": true,
+      "stageHeight": 364,
+      "loops": "1"
+    },
+    "touch-390": {
+      "count": 6,
+      "supporting": 4,
+      "boxes": [
+        {
+          "w": 51,
+          "h": 51,
+          "bottom": 628,
+          "overNav": false
+        },
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 685,
+          "overNav": false
+        },
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 524,
+          "overNav": false
+        },
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 589,
+          "overNav": false
+        },
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 495,
+          "overNav": false
+        },
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 749,
+          "overNav": false
+        }
+      ]
+    },
+    "viewport-360": {
+      "viewport": 360,
+      "scrollWidth": 360,
+      "overflow": false,
+      "desktopVisible": false,
+      "mobileVisible": true,
+      "stageHeight": 340,
+      "loops": "1"
+    },
+    "touch-360": {
+      "count": 6,
+      "supporting": 4,
+      "boxes": [
+        {
+          "w": 47,
+          "h": 47,
+          "bottom": 611,
+          "overNav": false
+        },
+        {
+          "w": 44,
+          "h": 44,
+          "bottom": 662,
+          "overNav": false
+        },
+        {
+          "w": 44,
+          "h": 44,
+          "bottom": 513,
+          "overNav": false
+        },
+        {
+          "w": 44,
+          "h": 44,
+          "bottom": 572,
+          "overNav": false
+        },
+        {
+          "w": 44,
+          "h": 44,
+          "bottom": 488,
+          "overNav": false
+        },
+        {
+          "w": 44,
+          "h": 44,
+          "bottom": 724,
+          "overNav": false
+        }
+      ]
+    },
+    "mobileSheet": {
+      "visible": true,
+      "title": "Food & market",
+      "fits": true
+    },
+    "longValue": [
+      {
+        "text": "Harper household",
+        "farthest": 59.30264748023978,
+        "radius": 68
+      },
+      {
+        "text": "$1,234,567.89",
+        "farthest": 51.86166171245456,
+        "radius": 68
+      },
+      {
+        "text": "$4,271.10 net flow",
+        "farthest": 49.50174918190953,
+        "radius": 68
+      },
+      {
+        "text": "November 2026",
+        "farthest": 50.07395197603766,
+        "radius": 68
+      }
+    ],
+    "reduced": {
+      "before": {
+        "loops": "0",
+        "frames": 0,
+        "transform": "translate(284.00 215.00)",
+        "animation": "none",
+        "core": "$26,354.11"
+      },
+      "after": {
+        "frames": 0,
+        "transform": "translate(284.00 215.00)"
+      },
+      "errors": []
+    },
+    "errors": {
+      "page": [],
+      "console": [],
+      "failed": [],
+      "external": []
+    }
+  },
+  "screenshots": [
+    "overview-desktop-1440.png",
+    "orbit-hover-desktop-1440.png",
+    "orbit-desktop-1440-zoomed.png",
+    "overview-tablet-1024.png",
+    "overview-mobile-390.png",
+    "overview-mobile-360.png",
+    "orbit-long-balance-desktop-1440.png",
+    "orbit-reduced-motion-390.png"
+  ]
+}

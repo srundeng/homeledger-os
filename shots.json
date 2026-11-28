@@ -1,6 +1,6 @@
 [
-  { "file": "1-living-orbit.jpg", "path": "#/overview", "viewport": { "width": 1440, "height": 900 } },
-  { "file": "2-budget-workspace.jpg", "path": "#/budget", "viewport": { "width": 1440, "height": 900 } },
-  { "file": "3-transaction-ledger.jpg", "path": "#/transactions", "viewport": { "width": 1024, "height": 768 } },
-  { "file": "4-mobile-orbit.jpg", "path": "#/overview", "viewport": { "width": 390, "height": 844 } }
+  { "file": "1-living-orbit.jpg", "path": "#/overview", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "2-budget-planner.jpg", "path": "#/budget", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "3-transaction-ledger.jpg", "path": "#/transactions", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "4-mobile-overview.jpg", "path": "#/overview", "viewport": { "width": 390, "height": 844 } }
 ]
